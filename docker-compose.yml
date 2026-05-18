@@ -1,0 +1,110 @@
+# LingBrain — Docker Compose
+
+services:
+  # PostgreSQL + pgvector 
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: lingbrain_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-lingbrain}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:-lingbrain_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - lingbrain_pgdata:/var/lib/postgresql/data
+    networks:
+      - net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-lingbrain} -d ${DB_NAME:-lingbrain_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Redis (SSE cross-process broadcast + task queue)
+  redis:
+    image: redis:7-alpine
+    container_name: lingbrain_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    networks:
+      - net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # LingBrain App (Backend + Frontend)
+  app:
+    image: lingbrain:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: lingbrain_app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./.env:/app/.env
+      - ./frontend/dist:/app/frontend/dist:ro
+      - ./backend/app/main.py:/app/backend/app/main.py:ro
+      - ./backend/app/api/v2/router.py:/app/backend/app/api/v2/router.py:ro
+      - ./backend/app/api/v2/endpoints/admin.py:/app/backend/app/api/v2/endpoints/admin.py:ro
+      - ./backend/app/api/v2/endpoints/knowledge_bases.py:/app/backend/app/api/v2/endpoints/knowledge_bases.py:ro
+      - ./backend/app/api/v2/endpoints/message_board.py:/app/backend/app/api/v2/endpoints/message_board.py:ro
+      - ./backend/app/api/v2/endpoints/profiles.py:/app/backend/app/api/v2/endpoints/profiles.py:ro
+      - ./backend/app/api/v2/endpoints/quiz.py:/app/backend/app/api/v2/endpoints/quiz.py:ro
+      - ./backend/app/core/deps.py:/app/backend/app/core/deps.py:ro
+      - ./backend/app/core/timezone.py:/app/backend/app/core/timezone.py:ro
+      - ./backend/app/models/__init__.py:/app/backend/app/models/__init__.py:ro
+      - ./backend/app/models/message_board.py:/app/backend/app/models/message_board.py:ro
+      - ./backend/app/models/quiz.py:/app/backend/app/models/quiz.py:ro
+      - ./backend/app/models/user.py:/app/backend/app/models/user.py:ro
+      - ./backend/app/rag/retriever.py:/app/backend/app/rag/retriever.py:ro
+      - ./backend/app/schemas/knowledge_base.py:/app/backend/app/schemas/knowledge_base.py:ro
+      - ./backend/app/schemas/message_board.py:/app/backend/app/schemas/message_board.py:ro
+      - ./backend/app/schemas/quiz.py:/app/backend/app/schemas/quiz.py:ro
+      - ./backend/app/services/auth_service.py:/app/backend/app/services/auth_service.py:ro
+      - ./backend/app/services/kb_service.py:/app/backend/app/services/kb_service.py:ro
+      - ./backend/app/services/message_board_service.py:/app/backend/app/services/message_board_service.py:ro
+      - ./backend/app/services/quiz_service.py:/app/backend/app/services/quiz_service.py:ro
+      - ./backend/app/graphs/quiz_generation/nodes/rag_retriever.py:/app/backend/app/graphs/quiz_generation/nodes/rag_retriever.py:ro
+      - ./backend/app/graphs/quiz_generation/nodes/profile_analyzer.py:/app/backend/app/graphs/quiz_generation/nodes/profile_analyzer.py:ro
+      - ./backend/app/graphs/quiz_generation/nodes/question_generator.py:/app/backend/app/graphs/quiz_generation/nodes/question_generator.py:ro
+      - ./backend/app/graphs/pro_generation/nodes/rag_retriever.py:/app/backend/app/graphs/pro_generation/nodes/rag_retriever.py:ro
+      - ./backend/app/services/user_deletion_service.py:/app/backend/app/services/user_deletion_service.py:ro
+      - ./backend/app/tasks/scheduler.py:/app/backend/app/tasks/scheduler.py:ro
+      - lingbrain_uploads:/app/uploads
+      - lingbrain_question_sets:/app/question_sets
+    networks:
+      - net
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # Allow access to host network for Ollama
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+networks:
+  net:
+    driver: bridge
+
+volumes:
+  lingbrain_pgdata:
+  lingbrain_uploads:
+  lingbrain_question_sets:
