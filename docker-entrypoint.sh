@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 set -e
 
 ENV_FILE="/app/.env"
@@ -6,7 +6,7 @@ ENV_FILE="/app/.env"
 # 自动生成缺失的高熵密钥，写回宿主机挂载的 .env 文件
 needs_generation() {
   local val="$1"
-  [[ -z "$val" ]]
+  [ -z "$val" ]
 }
 
 set_env_value() {
@@ -28,7 +28,7 @@ set_env_value() {
 if [ -f "$ENV_FILE" ]; then
   if needs_generation "${JWT_SECRET_KEY:-}"; then
     echo "[setup] Generating JWT_SECRET_KEY..."
-    JWT_KEY=$(openssl rand -base64 32)
+    JWT_KEY=$(uv run python -c "import secrets; print(secrets.token_urlsafe(32))")
     set_env_value "JWT_SECRET_KEY" "$JWT_KEY"
   fi
 

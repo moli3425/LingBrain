@@ -2,6 +2,8 @@
 FastAPI dependency for extracting the current user from JWT.
 """
 
+from typing import Annotated
+
 from fastapi import Depends, Header
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
@@ -13,11 +15,13 @@ from backend.app.models.user import User
 
 
 async def get_current_user(
-    authorization: str = Header(..., description="Bearer <token>"),
+    authorization: Annotated[
+        str | None, Header(description="Bearer <token>")
+    ] = None,
     session: AsyncSession = Depends(get_session),
 ) -> User:
     """Extract and validate current user from Authorization header."""
-    if not authorization.startswith("Bearer "):
+    if not authorization or not authorization.startswith("Bearer "):
         raise UnauthorizedError("Invalid authorization header")
 
     token = authorization.removeprefix("Bearer ").strip()

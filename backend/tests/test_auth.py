@@ -3,6 +3,8 @@
 import pytest
 from httpx import AsyncClient
 
+from backend.tests.conftest import captcha_payload
+
 
 @pytest.mark.asyncio
 async def test_register_and_login(client: AsyncClient):
@@ -14,6 +16,7 @@ async def test_register_and_login(client: AsyncClient):
             "email": "authtest@example.com",
             "password": "password123",
             "full_name": "Auth Test",
+            **await captcha_payload(client),
         },
     )
     assert reg.status_code in (200, 201, 409)  # 409 if already exists
@@ -23,6 +26,7 @@ async def test_register_and_login(client: AsyncClient):
         json={
             "username": "authtest",
             "password": "password123",
+            **await captcha_payload(client),
         },
     )
     assert login.status_code == 200

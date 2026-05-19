@@ -3,8 +3,8 @@
 from alembic import op
 import sqlalchemy as sa
 
-revision = "21_add_user_soft_delete"
-down_revision = "20_kb_chat_message_count"
+revision = "21"
+down_revision = "20"
 branch_labels = None
 depends_on = None
 

@@ -63,20 +63,7 @@ export default function AppLayout() {
     const [unreadCount, setUnreadCount] = useState(0)
     const location = useLocation()
     const sidebarCollapsed = collapsed
-    const prevPathRef = useRef<string | null>(null)
 
-    // Auto-collapse the sidebar ONLY when crossing INTO the /knowledge-chat
-    // domain from elsewhere. Once inside, respect the user's manual toggle —
-    // navigating between /knowledge-chat/<id> URLs must not re-collapse.
-    useEffect(() => {
-        const prev = prevPathRef.current
-        const nowInChat = location.pathname.startsWith('/knowledge-chat')
-        const wasInChat = prev !== null && prev.startsWith('/knowledge-chat')
-        if (nowInChat && !wasInChat) {
-            setCollapsed(true)
-        }
-        prevPathRef.current = location.pathname
-    }, [location.pathname])
     const { user, logout, token } = useAuthStore()
     const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
